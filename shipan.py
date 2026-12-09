@@ -10,7 +10,7 @@ import os, sys, json, datetime, time
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASE, 'lib'))
 import sp_core as S
-from ths_bars import fetch_bars
+from kpl_bars import fetch_bars
 
 UNIVERSE = os.path.join(BASE, 'data', 'universe.json')
 OUT = os.path.join(BASE, 'data', 'shipan.json')
