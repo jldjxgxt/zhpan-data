@@ -1,0 +1,58 @@
+name: 知盘数据云端更新 · 第二批
+
+on:
+  schedule:
+    # UTC。北京时间=UTC+8
+    # 断板低吸：工作日 15:45 收盘后（UTC 07:45）
+    - cron: '45 07 * * 1-5'
+    # 题材共振 + 龙头墙 + 归档索引：工作日盘中每 30 分钟（UTC 01:30-07:00）
+    - cron: '0,30 1-7 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  duanban:
+    name: 断板低吸
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q eltdx
+      - run: python3 lib/duanban_src.py
+      - name: 提交
+        run: |
+          git config user.name "zhpan-bot"; git config user.email "zhpan-bot@users.noreply.github.com"
+          git add data/duanban.json
+          if git diff --cached --quiet; then echo "无变化"; else
+            git commit -m "duanban $(date -u +%F' '%H:%M) UTC"; git pull --rebase origin main || true; git push
+            curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/duanban.json"; fi
+
+  reso:
+    name: 题材共振+龙头墙+索引
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: 共振快照
+        run: python3 lib/reso_src.py
+      - name: 龙头墙
+        run: python3 lib/leader_src.py
+      - name: 归档索引
+        run: python3 reso_index.py
+      - name: 提交
+        run: |
+          git config user.name "zhpan-bot"; git config user.email "zhpan-bot@users.noreply.github.com"
+          git add data/zt_reso.json data/reso/
+          if git diff --cached --quiet; then echo "无变化"; else
+            git commit -m "reso $(date -u +%F' '%H:%M) UTC"; git pull --rebase origin main || true; git push
+            curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/zt_reso.json"
+            curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/reso/leader/index.json"; fi

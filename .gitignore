@@ -1,3 +1,5 @@
 v6lib/out/
+lib/out/
 __pycache__/
 *.pyc
+data/_cache_*
