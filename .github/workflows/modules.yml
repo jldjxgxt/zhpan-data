@@ -7,6 +7,8 @@ on:
     - cron: '45 07 * * 1-5'
     # 试盘快线：工作日 15:50 收盘后（UTC 07:50），同花顺全量日K现算约90秒
     - cron: '50 07 * * 1-5'
+    # N字回踩：工作日 15:55 收盘后（UTC 07:55），开盘啦涨停名单+日K
+    - cron: '55 07 * * 1-5'
     # 题材共振 + 龙头墙 + 归档索引：工作日盘中每 30 分钟（UTC 01:30-07:00）
     - cron: '0,30 1-7 * * 1-5'
   workflow_dispatch:
@@ -15,6 +17,25 @@ permissions:
   contents: write
 
 jobs:
+  nzxg:
+    name: N字回踩选股
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - run: python3 lib/nzxg_src.py --days 40
+      - name: 提交
+        run: |
+          git config user.name "zhpan-bot"; git config user.email "zhpan-bot@users.noreply.github.com"
+          git add data/nzxg.json
+          if git diff --cached --quiet; then echo "无变化"; else
+            git commit -m "nzxg $(date -u +%F' '%H:%M) UTC"; git pull --rebase origin main || true; git push
+            curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/nzxg.json"; fi
+
   shipan:
     name: 试盘快线
     runs-on: ubuntu-latest
