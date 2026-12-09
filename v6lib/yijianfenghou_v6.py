@@ -63,24 +63,36 @@ def fetch_prev_volume(codes, trade_day=None):
     返回 {code:{'vol':昨全天量(手),'day':日期}}。
     """
     import requests
+    from concurrent.futures import ThreadPoolExecutor
     from datetime import date, timedelta
     KPL='https://apphis.longhuvip.com/w1/api/index.php'
     UA={'User-Agent':'Dalvik/2.1.0 (Linux; U; Android 16; PKB110 Build/BP2A.250605.015)'}
     trade_day = trade_day or date.today().isoformat()
     tkey=trade_day.replace('-','')
     out={}
-    for code in codes:
+
+    def one(code):
         p={'a':'GetKLineDay_W14','st':'60','c':'StockLineData','PhoneOSNew':'1',
            'DeviceID':'','VerSion':'6.2.20.2','Index':'0','apiv':'w47','StockID':str(code).zfill(6)}
-        try:
-            j=requests.post(KPL,data=p,headers=UA,timeout=12).json()
-            xs=j.get('x',[]) or []; vs=j.get('vol',[]) or []
-            prev=[(x,v) for x,v in zip(xs,vs) if x and x<tkey and v]
-            if prev:
-                day,v=prev[-1]
-                out[str(code).zfill(6)]={'vol':int(v),'day':day}
-        except Exception as e:
-            print(f'  [warn] kpl_039昨全天量 {code}: {e}',file=sys.stderr)
+        for _ in range(2):
+            try:
+                j=requests.post(KPL,data=p,headers=UA,timeout=12).json()
+                xs=j.get('x',[]) or []; vs=j.get('vol',[]) or []
+                prev=[(x,v) for x,v in zip(xs,vs) if x and x<tkey and v]
+                if prev:
+                    day,v=prev[-1]
+                    return str(code).zfill(6), {'vol':int(v),'day':day}
+                return None
+            except Exception as e:
+                if _ == 1:
+                    print(f'  [warn] kpl_039昨全天量 {code}: {e}',file=sys.stderr)
+        return None
+
+    # 9:26 前必须出结果：93 只串行要 3 分钟，并发 8 压到 20 秒内
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for r in ex.map(one, codes):
+            if r:
+                out[r[0]] = r[1]
     return out
 
 
@@ -93,8 +105,10 @@ def fetch_listing_dates(codes):
     返回 {code:{'start':'YYYYMMDD','total':根数}}。
     """
     import urllib.request, re
+    from concurrent.futures import ThreadPoolExecutor
     out={}
-    for code in codes:
+
+    def one(code):
         c=str(code).zfill(6)
         try:
             u=f'https://d.10jqka.com.cn/v6/line/hs_{c}/01/all.js'
@@ -102,12 +116,19 @@ def fetch_listing_dates(codes):
                 'Referer':'https://stockpage.10jqka.com.cn/'})
             raw=urllib.request.urlopen(req,timeout=12).read().decode('utf-8','ignore')
             a=raw.find('('); b=raw.rfind(')')
-            if a<0 or b<a: continue
+            if a<0 or b<a: return None
             j=json.loads(raw[a+1:b])
             if j.get('start'):
-                out[c]={'start':str(j['start']),'total':int(j.get('total',0))}
+                return c, {'start':str(j['start']),'total':int(j.get('total',0))}
         except Exception as e:
             print(f'  [warn] 同花顺上市日期 {c}: {e}',file=sys.stderr)
+        return None
+
+    # 同花顺并发 12 实测全成功（见注册表 GitHubActions迁移条），此处 10 并发
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        for r in ex.map(one, codes):
+            if r:
+                out[r[0]] = r[1]
     return out
 
 

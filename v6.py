@@ -111,12 +111,18 @@ except Exception as e:
 #     此时写出去就是半成品（2026-11-25 高乐股份事故同源），宁可等下一轮。
 _arows = json.load(open(ap, encoding='utf-8')).get('rows', [])
 if _arows:
-    _ok = sum(1 for r in _arows if str(r.get('t', '')) >= '09:25')
+    _ok = sum(1 for r in _arows if str(r.get('t', '')) >= '09:24:50')
     _need = max(3, int(len(_arows) * 0.6))
     if _ok < _need:
-        print(f'定盘未齐（末点≥09:25 仅 {_ok}/{len(_arows)}），本次不写，等下一轮', flush=True)
+        print(f'竞价未走完（末点≥09:24:50 仅 {_ok}/{len(_arows)}），本次不写，等下一轮', flush=True)
         sys.exit(0)
-    print(f'定盘完整（末点≥09:25 的 {_ok}/{len(_arows)}）', flush=True)
+    print(f'竞价序列完整（末点≥09:24:50 的 {_ok}/{len(_arows)}）', flush=True)
+
+# ③.6 时间闸门：9:25:05 前开盘价还没撮出来（腾讯 op 为 0，高开会全变 -100%），
+#      此时算出来的一定不是定盘结果，宁可空跑等下一轮。
+if FAST and now.strftime('%H:%M:%S') < '09:25:05':
+    print(f'未到定盘时刻（现在 {now:%H:%M:%S}），本次只热身不写', flush=True)
+    sys.exit(0)
 
 # ④ 组装 App 同结构目标股 JSON
 rj = json.load(open(os.path.join(OUT, 'v6_rank.json'), encoding='utf-8'))
