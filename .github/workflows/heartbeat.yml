@@ -1,0 +1,48 @@
+name: 知盘心跳 · 缺什么补什么
+
+# 设计说明：
+# GitHub 的 schedule 在高峰期会延迟，甚至某个时间点直接不触发。
+# 本工作流不再赌「某一个精确时间点跑成功」，改成每 15 分钟醒一次：
+#   · 数据已齐（data/ 里各模块 date == 今日）→ 20 秒退出，零写入
+#   · 有缺 → 只补缺的那几个
+# 只要当天调度器醒来任意一次，收盘数据就能补齐。
+
+on:
+  schedule:
+    - cron: '5,20,35,50 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zhpan-heartbeat
+  cancel-in-progress: false
+
+jobs:
+  beat:
+    name: 心跳自愈
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 安装依赖
+        run: pip install -q eltdx requests pandas numpy akshare
+      - name: 检查并补齐
+        run: python3 watchdog.py
+      - name: 提交
+        run: |
+          git config user.name "zhpan-bot"
+          git config user.email "zhpan-bot@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then echo "无变化"; else
+            git commit -m "heartbeat $(date -u +%F' '%H:%M) UTC"
+            git pull --rebase origin main || true
+            git push
+            for f in v6_targets sequoia zt_ladder duanban zt_reso shipan nzxg; do
+              curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/$f.json" >/dev/null
+            done
+          fi
