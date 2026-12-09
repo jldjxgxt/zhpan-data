@@ -16,7 +16,8 @@ jobs:
   duanban:
     name: 断板低吸
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 境外连腾讯云7709延迟高：实测全市场扫描 535s（本地仅7.7s），留足余量
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
