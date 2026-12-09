@@ -57,6 +57,21 @@ def main():
         log('无有效交易日，退出')
         sys.exit(0)
     day = '%s-%s-%s' % (latest[:4], latest[4:6], latest[6:8])
+    # 盘中保护：北京时间<15:05 且最新日=今天时，同花顺当日K线未收盘，回退到上一交易日
+    # （云端定时是收盘后跑，正常不受影响；此保护只为手动/盘中触发兜底）
+    if not forced_day:
+        import datetime as _dt
+        bj_now = _dt.datetime.utcnow() + _dt.timedelta(hours=8)
+        today8 = bj_now.strftime('%Y%m%d')
+        if latest == today8 and (bj_now.hour * 60 + bj_now.minute) < 15 * 60 + 5:
+            second = ''
+            for v in bars.values():
+                if len(v[0]) >= 2 and v[0][-2] > second:
+                    second = v[0][-2]
+            if second:
+                log('盘中保护：最新日%s未收盘，回退上一交易日%s' % (latest, second))
+                day = '%s-%s-%s' % (second[:4], second[4:6], second[6:8])
+                latest = second
     if forced_day:
         day = forced_day
     log('目标交易日 %s' % day)
