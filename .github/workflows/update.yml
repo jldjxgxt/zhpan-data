@@ -1,0 +1,60 @@
+name: 知盘数据定时更新
+
+on:
+  schedule:
+    # GitHub Actions cron 用 UTC。北京时间 = UTC+8
+    # 红杉七策略：工作日 15:40 收盘后（UTC 07:40）
+    - cron: '40 07 * * 1-5'
+    # 连板天梯：工作日盘中每 30 分钟 9:30-15:00（UTC 01:30-07:00）
+    - cron: '0,30 1-7 * * 1-5'
+  workflow_dispatch:  # 手动触发（验证用）
+
+permissions:
+  contents: write
+
+jobs:
+  sequoia:
+    name: 红杉七策略
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 安装依赖
+        run: pip install -q numpy requests akshare pandas
+      - name: 运行七策略
+        run: python3 sequoia.py
+      - name: 提交结果
+        run: |
+          git config user.name "zhpan-bot"
+          git config user.email "zhpan-bot@users.noreply.github.com"
+          git add data/sequoia.json
+          if git diff --cached --quiet; then echo "无变化"; else
+            git commit -m "sequoia $(date -u +%F' '%H:%M) UTC"
+            git push
+          fi
+
+  ladder:
+    name: 连板天梯
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 安装依赖
+        run: pip install -q requests
+      - name: 运行连板天梯
+        run: python3 ladder.py
+      - name: 提交结果
+        run: |
+          git config user.name "zhpan-bot"
+          git config user.email "zhpan-bot@users.noreply.github.com"
+          git add data/zt_ladder.json
+          if git diff --cached --quiet; then echo "无变化"; else
+            git commit -m "ladder $(date -u +%F' '%H:%M) UTC"
+            git push
+          fi
