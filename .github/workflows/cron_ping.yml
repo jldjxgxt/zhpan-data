@@ -1,0 +1,21 @@
+name: 定时通道自检-5分钟
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: cron-ping
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 打印触发信息
+        run: |
+          echo "event=${{ github.event_name }}"
+          echo "utc=$(date -u +'%F %T')"
+          echo "beijing=$(TZ=Asia/Shanghai date +'%F %T')"
