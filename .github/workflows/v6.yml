@@ -1,0 +1,38 @@
+name: 一剑封喉V6 · 云端定盘
+
+on:
+  schedule:
+    # UTC。北京时间 09:26 = UTC 01:26，竞价 9:25 结束后跑。
+    # 注意 GitHub cron 高峰可能延迟数分钟；eltdx 当日竞价序列延迟到午间仍可完整取到（已实测），
+    # 所以延迟不影响数据完整性，且不会像本地那样在 9:20 用半成品锁快照。
+    - cron: '26 1 * * 1-5'
+  workflow_dispatch:  # 手动验证
+
+permissions:
+  contents: write
+
+jobs:
+  v6:
+    name: V6竞价定盘
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 安装依赖
+        run: pip install -q eltdx requests pandas numpy
+      - name: 运行V6三步链
+        run: python3 v6.py
+      - name: 提交目标股
+        run: |
+          git config user.name "zhpan-bot"
+          git config user.email "zhpan-bot@users.noreply.github.com"
+          git add data/v6_targets.json
+          if git diff --cached --quiet; then echo "无变化（非交易日/无竞价数据）"; else
+            git commit -m "v6 $(date -u +%F' '%H:%M) UTC"
+            git pull --rebase origin main || true
+            git push
+            curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/v6_targets.json"
+          fi
