@@ -107,12 +107,17 @@ def main():
         })
     res.sort(key=lambda x: x['code'])
 
-    # 读旧归档保留历史，写回最新日
+    # 读旧归档保留历史，写回最新日（空信号日不写，避免盘中半成品污染归档）
     arc = {}
     if os.path.isfile(OUT):
         try: arc = json.load(open(OUT, encoding='utf-8'))
         except Exception: pass
-    arc[day] = res
+    # 顺带清理历史里的空壳日（信号0的半成品）
+    arc = {k: v for k, v in arc.items() if not (len(k) == 10 and len(v) == 0)}
+    if res:
+        arc[day] = res
+    else:
+        log('警告：%d 无有效信号，跳过写入（保留上一交易日归档）' % day)
     json.dump(arc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     log('完成：%s %d 条信号，总归档 %d 天，耗时 %.1fs' % (day, len(res), len(arc), time.time() - t0))
 
