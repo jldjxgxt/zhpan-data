@@ -35,6 +35,7 @@ jobs:
             git commit -m "sequoia $(date -u +%F' '%H:%M) UTC"
             git pull --rebase origin main || true
             git push
+            curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/sequoia.json"
           fi
 
   ladder:
@@ -59,4 +60,5 @@ jobs:
             git commit -m "ladder $(date -u +%F' '%H:%M) UTC"
             git pull --rebase origin main || true
             git push
+            curl -s "https://purge.jsdelivr.net/gh/jldjxgxt/zhpan-data@main/data/zt_ladder.json"
           fi
