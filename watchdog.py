@@ -70,11 +70,11 @@ def run(script, timeout=1800):
 
 todo = []
 
-# ── 1. V6 定盘（09:35 后，收盘不重跑，当天有结果就跳过）────────────────
-if hm >= 9 * 60 + 35:
+# ── 1. V6 定盘（09:30 后兜底；正常由 v6_early.yml 在 9:24-9:28 完成）──────
+if hm >= 9 * 60 + 30:
     d = jload('v6_targets.json')
     if not (d and str(d.get('date')) == today and int(d.get('目标股数') or 0) > 0):
-        todo.append(('v6.py', 1500, 'V6'))
+        todo.append(('v6.py --fast', 600, 'V6'))
 
 # ── 2. 盘中：连板 / 共振（09:30-15:05，25 分钟节流）────────────────────
 if 9 * 60 + 30 <= hm <= 15 * 60 + 5:

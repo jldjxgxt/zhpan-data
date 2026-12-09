@@ -43,15 +43,56 @@ def run(script, args=(), timeout=900):
     return tail
 
 
+def first_board_codes(daystr):
+    """只取昨日首板池代码——V6 定盘真正需要的全部候选（约 30-60 只）。
+    全市场 3000 只扫竞价要 5 分钟，赶不上 9:26；定点扫 20 秒内完成。"""
+    import requests
+    d = datetime.date.fromisoformat(daystr) - datetime.timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= datetime.timedelta(days=1)
+    prev = d.isoformat()
+    KPL = 'https://apphis.longhuvip.com/w1/api/index.php'
+    UA = {'User-Agent': 'Dalvik/2.1.0 (Linux; U; Android 16; PKB110 Build/BP2A.250605.015)'}
+    p = {'a': 'GetPlateInfo_w38', 'st': '100', 'c': 'HisLimitResumption', 'PhoneOSNew': '1',
+         'DeviceID': '', 'VerSion': '6.2.20.2', 'Index': '0', 'Red': '0', 'apiv': 'w47',
+         'Date': prev}
+    j = requests.post(KPL, data=p, headers=UA, timeout=18).json()
+    out = []
+    for grp in j.get('list', []):
+        for x in grp.get('StockList', []):
+            if not isinstance(x, list) or len(x) < 15:
+                continue
+            if str(x[10]) != '1':      # boards == 1 首板
+                continue
+            out.append(str(x[0]).zfill(6))
+    print(f'  昨日({prev})首板 {len(out)} 只', flush=True)
+    return out
+
+
 # ① 竞价抢筹榜（eltdx 偶发 7709 超时，重试 2 次）
-for attempt in range(3):
-    try:
-        run('scan_auction_rank.py', [daystr, '--limit=6000'])
-        break
-    except Exception as e:
-        print(f'竞价榜第{attempt+1}次失败：{str(e)[:150]}', flush=True)
-        if attempt == 2:
-            raise
+FAST = '--fast' in sys.argv
+if FAST:
+    codes = first_board_codes(daystr)
+    if not codes:
+        print('首板池为空（非交易日/接口未更新），本次不写', flush=True)
+        sys.exit(0)
+    for attempt in range(3):
+        try:
+            run('scan_auction_rank.py', [daystr, '--codes=' + ','.join(codes)])
+            break
+        except Exception as e:
+            print(f'竞价榜第{attempt+1}次失败：{str(e)[:150]}', flush=True)
+            if attempt == 2:
+                raise
+else:
+    for attempt in range(3):
+        try:
+            run('scan_auction_rank.py', [daystr, '--limit=6000'])
+            break
+        except Exception as e:
+            print(f'竞价榜第{attempt+1}次失败：{str(e)[:150]}', flush=True)
+            if attempt == 2:
+                raise
 ap = os.path.join(OUT, f'竞价抢筹_{tag}.json')
 if not os.path.isfile(ap):
     print('无竞价数据（非交易日或未开盘），不写文件', flush=True)
@@ -65,6 +106,17 @@ try:
     run('v6_rank_page.py', [], timeout=60)
 except Exception as e:
     print('渲染页跳过：', str(e)[:120], flush=True)
+
+# ③.5 定盘完整性闸门：9:25 那一笔还没落库时，末点会停在 09:24:5x。
+#     此时写出去就是半成品（2026-11-25 高乐股份事故同源），宁可等下一轮。
+_arows = json.load(open(ap, encoding='utf-8')).get('rows', [])
+if _arows:
+    _ok = sum(1 for r in _arows if str(r.get('t', '')) >= '09:25')
+    _need = max(3, int(len(_arows) * 0.6))
+    if _ok < _need:
+        print(f'定盘未齐（末点≥09:25 仅 {_ok}/{len(_arows)}），本次不写，等下一轮', flush=True)
+        sys.exit(0)
+    print(f'定盘完整（末点≥09:25 的 {_ok}/{len(_arows)}）', flush=True)
 
 # ④ 组装 App 同结构目标股 JSON
 rj = json.load(open(os.path.join(OUT, 'v6_rank.json'), encoding='utf-8'))

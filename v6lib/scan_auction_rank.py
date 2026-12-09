@@ -91,16 +91,24 @@ def main():
     os.makedirs(os.path.join(HERE,"out"),exist_ok=True)
     day = sys.argv[1] if len(sys.argv) > 1 else "2026-10-23"
     limit = 6000
+    only = None
     for a in sys.argv:
         if a.startswith("--limit"):
             limit = int(a.split("=")[1]) if "=" in a else limit
+        elif a.startswith("--codes="):
+            only = [c.strip().zfill(6) for c in a.split("=", 1)[1].split(",") if c.strip()]
 
     names = json.load(open(NAMES, encoding="utf-8"))
-    codes = [c for c, n in names.items()
-             if c[:2] in ("60", "00")
-             and n and "ST" not in n.upper() and "退" not in n]
-    codes = codes[:limit]
-    print("扫描 %d 只（%s）" % (len(codes), day))
+    if only:
+        # 定点扫：只拉指定票（V6 定盘只用昨日首板池，全市场扫描纯属浪费）
+        codes = [c for c in only if c[:2] in ("60", "00")]
+        print("定点扫描 %d 只（%s）" % (len(codes), day))
+    else:
+        codes = [c for c, n in names.items()
+                 if c[:2] in ("60", "00")
+                 and n and "ST" not in n.upper() and "退" not in n]
+        codes = codes[:limit]
+        print("扫描 %d 只（%s）" % (len(codes), day))
 
     t0 = time.time()
     out, err = [], 0
