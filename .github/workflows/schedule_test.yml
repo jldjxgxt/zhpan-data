@@ -1,12 +1,13 @@
 name: 定时器自检
 on:
   schedule:
-    - cron: "5 10 * * *"
+    # 临时测试：UTC 09:52（北京 17:52）触发一次，验证 GitHub schedule 是否生效
+    - cron: '52 9 * * *'
   workflow_dispatch:
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "自检触发UTC: $(date -u)"
-          echo "事件: \${{ github.event_name }}"
+          echo "schedule 自检触发时间: $(date -u)"
+          echo "事件类型: ${{ github.event_name }}"
