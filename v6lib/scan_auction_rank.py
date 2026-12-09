@@ -104,17 +104,18 @@ def main():
 
     t0 = time.time()
     out, err = [], 0
-    with TdxClient.from_hosts(pool_size=16, probe_hosts=False, timeout=10) as c:
+    with TdxClient.from_hosts(pool_size=12, probe_hosts=True, timeout=15) as c:
         def one(code):
-            try:
-                s = c.auctions.series(sym(code), date=day)
-                r = analyse(s)
-                if r:
-                    r["code"] = code
-                    r["name"] = names.get(code, "")
-                    return r
-            except Exception:
-                pass
+            for attempt in range(2):
+                try:
+                    s = c.auctions.series(sym(code), date=day)
+                    r = analyse(s)
+                    if r:
+                        r["code"] = code
+                        r["name"] = names.get(code, "")
+                        return r
+                except Exception:
+                    pass
             return None
 
         with ThreadPoolExecutor(max_workers=16) as ex:

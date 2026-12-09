@@ -43,8 +43,15 @@ def run(script, args=(), timeout=900):
     return tail
 
 
-# ① 竞价抢筹榜
-run('scan_auction_rank.py', [daystr, '--limit=6000'])
+# ① 竞价抢筹榜（eltdx 偶发 7709 超时，重试 2 次）
+for attempt in range(3):
+    try:
+        run('scan_auction_rank.py', [daystr, '--limit=6000'])
+        break
+    except Exception as e:
+        print(f'竞价榜第{attempt+1}次失败：{str(e)[:150]}', flush=True)
+        if attempt == 2:
+            raise
 ap = os.path.join(OUT, f'竞价抢筹_{tag}.json')
 if not os.path.isfile(ap):
     print('无竞价数据（非交易日或未开盘），不写文件', flush=True)
